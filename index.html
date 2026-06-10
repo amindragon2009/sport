@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Amin Fit | Elite Dashboard v3.0</title>
+    
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
+
+    <style>
+        :root {
+            --bg: #080c14; --card: rgba(23, 28, 48, 0.8); --text: #f1f5f9; --text-dim: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08); --primary: #00f2fe; --accent: #8b5cf6;
+            --gold: #f59e0b; --diamond: #38bdf8; --danger: #ef4444;
+            --lvl-0: #1e293b; --lvl-1: #450a0a; --lvl-2: #064e3b; 
+            --lvl-3: #065f46; --lvl-4: #92400e; --lvl-5: #1e3a8a;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Vazirmatn', sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.6; }
+        .container { max-width: 1300px; margin: 0 auto; }
+
+        header { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 20px 30px; background: var(--card); border-radius: 24px;
+            backdrop-filter: blur(15px); border: 1px solid var(--border); margin-bottom: 25px;
+        }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 380px; gap: 25px; align-items: start; }
+        .card { background: var(--card); backdrop-filter: blur(12px); border: 1px solid var(--border); border-radius: 24px; padding: 25px; margin-bottom: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+        h2 { margin: 0 0 20px 0; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; color: var(--primary); }
+
+        .monitor-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 25px; }
+        .monitor-card { background: rgba(255,255,255,0.03); padding: 15px; border-radius: 20px; text-align: center; border: 1px solid var(--border); }
+        .monitor-label { font-size: 0.75rem; color: var(--text-dim); display: block; }
+        .monitor-value { font-size: 1.3rem; font-weight: 900; color: var(--primary); }
+
+        .input-module { background: rgba(0,0,0,0.2); border-radius: 20px; padding: 20px; margin-bottom: 15px; border: 1px solid transparent; transition: 0.3s; }
+        .input-module:hover { border-color: var(--primary); }
+        input { width: 100%; background: #0f172a; border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 12px; text-align: center; font-size: 1.2rem; font-weight: 800; }
+
+        .btn { border: none; padding: 12px 20px; border-radius: 12px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-save { background: rgba(0, 242, 254, 0.1); color: var(--primary); width: 100%; margin-top: 10px; border: 1px solid rgba(0, 242, 254, 0.2); }
+        .btn-final { background: linear-gradient(135deg, var(--accent), #6d28d9); color: white; width: 100%; padding: 18px; font-size: 1.1rem; margin-top: 10px; box-shadow: 0 0 20px rgba(139, 92, 246, 0.3); }
+
+        .heatmap-scroll { overflow-x: auto; padding: 10px 0; direction: ltr; }
+        .heatmap { display: grid; grid-template-columns: repeat(53, 15px); grid-template-rows: repeat(7, 15px); gap: 5px; }
+        .cell { width: 15px; height: 15px; border-radius: 3px; background: var(--lvl-0); cursor: pointer; transition: 0.2s; }
+        .roadmap-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+
+        table { width: 100%; border-collapse: collapse; background: rgba(0,0,0,0.2); }
+        th { text-align: right; color: var(--text-dim); padding: 15px; font-size: 0.8rem; }
+        td { padding: 15px; border-top: 1px solid var(--border); font-size: 0.9rem; }
+
+        #reward-overlay, .modal { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.9); display: none; align-items: center; justify-content: center; backdrop-filter: blur(10px); }
+        .modal-content { background: var(--card); padding: 30px; border-radius: 25px; width: 90%; max-width: 400px; border: 1px solid var(--primary); }
+
+        @media (max-width: 1050px) { .dashboard-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div id="reward-overlay">
+    <div style="text-align: center;">
+        <lottie-player id="reward-lottie" src="https://assets10.lottiefiles.com/packages/lf20_st776u6f.json" speed="1" style="width: 300px; height: 300px;"></lottie-player>
+        <h2 id="reward-text" style="color: var(--primary);"></h2>
+        <button class="btn btn-final" style="width: auto; padding: 10px 40px;" onclick="document.getElementById('reward-overlay').style.display='none'">تایید</button>
+    </div>
+</div>
+
+<div class="modal" id="day-modal" onclick="this.style.display='none'">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h2 id="modal-date" style="margin-top:0; color:var(--primary);"></h2>
+        <div id="modal-body" style="line-height:2.2; margin-bottom:20px;"></div>
+        <button class="btn btn-save" onclick="document.getElementById('day-modal').style.display='none'">بستن</button>
+    </div>
+</div>
+
+<div class="container">
+    <header>
+        <div>
+            <h1 style="margin:0; font-size: 1.5rem;">پنل ورزشی امین <span id="display-rank" style="background:var(--gold); color:#000; padding:2px 10px; border-radius:8px; font-size:0.75rem;">...</span></h1>
+            <p id="display-date" style="color:var(--text-dim); margin:5px 0 0 0; font-size:0.85rem;"></p>
+        </div>
+        <div style="display:flex; gap:12px;">
+            <button class="btn" style="background:rgba(255,255,255,0.05); color:white;" onclick="app.exportData()">📤 خروجی</button>
+            <button class="btn" style="background:rgba(255,255,255,0.05); color:white;" onclick="document.getElementById('importFile').click()">📥 وارد کردن</button>
+            <input type="file" id="importFile" hidden onchange="app.importData(event)">
+        </div>
+    </header>
+
+    <div class="dashboard-grid">
+        <main>
+            <div class="card">
+                <h2>⚡ مدیریت لحظه‌ای</h2>
+                <div class="monitor-row">
+                    <div class="monitor-card"><span class="monitor-label">مانده بارفیکس</span><span class="monitor-value" id="m-pull">0</span></div>
+                    <div class="monitor-card"><span class="monitor-label">مانده قدم‌ها</span><span class="monitor-value" id="m-step">0</span></div>
+                    <div class="monitor-card"><span class="monitor-label">مانده ورزش</span><span class="monitor-value" id="m-work">0</span></div>
+                </div>
+
+                <div class="input-module">
+                    <div style="margin-bottom:12px;">
+                        <span id="pullup-dynamic-label" style="font-size:0.95rem; font-weight:bold; color:var(--text);">💪 تمرین بارفیکس</span>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                        <input type="number" id="in-full" placeholder="کامل" oninput="app.uiUpdate()">
+                        <input type="number" id="in-half" placeholder="ناقص" oninput="app.uiUpdate()">
+                    </div>
+                    <button class="btn btn-save" onclick="app.savePartial('pullups')">💾 ثبت بارفیکس</button>
+                </div>
+
+                <div class="input-module">
+                    <span style="font-size:0.9rem; font-weight:bold; display:block; margin-bottom:10px;">👟 قدم‌شمار (هدف: ۴۰۰۰)</span>
+                    <input type="number" id="in-steps" placeholder="تعداد قدم‌ها" oninput="app.uiUpdate()">
+                    <button class="btn btn-save" onclick="app.savePartial('steps')">💾 ثبت قدم‌ها</button>
+                </div>
+
+                <div class="input-module">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <span style="font-size:0.9rem; font-weight:bold;">⏱️ تایمر ورزش (۳۰ دقیقه)</span>
+                        <div id="timer-display" style="font-family:monospace; color:var(--gold); font-size:1.5rem; font-weight:bold;">30:00</div>
+                    </div>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="in-work" placeholder="دقیقه" oninput="app.uiUpdate()">
+                        <button class="btn" style="background:var(--accent); color:white; width:60px;" onclick="app.toggleTimer()" id="timer-toggle">▶️</button>
+                    </div>
+                    <button class="btn btn-save" onclick="app.savePartial('workout')">💾 ثبت زمان ورزش</button>
+                </div>
+
+                <button class="btn btn-final" id="btn-lock" onclick="app.finalize()">🔒 تایید و بستن پرونده امروز</button>
+            </div>
+
+            <div class="card" style="min-height: 450px;">
+                <h2>📈 روند پیشرفت ۳۰ روزه فعالیت‌ها</h2>
+                <div style="position: relative; height: 350px; width: 100%;">
+                    <canvas id="progressChart"></canvas>
+                </div>
+            </div>
+        </main>
+
+        <aside>
+            <!-- اضافه شدن نمودار رادار -->
+            <div class="card">
+                <h2>📊 تعادل فعالیت (۷ روز اخیر)</h2>
+                <div style="height: 250px; position: relative;">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🚀 نقشه راه صعود</h2>
+                <div id="roadmap-content"></div>
+            </div>
+
+            <div class="card">
+                <h2>📅 نقشه پیوستگی</h2>
+                <div class="heatmap-scroll"><div class="heatmap" id="heatmap"></div></div>
+                <div style="display:flex; justify-content:center; gap:6px; margin-top:15px; font-size:0.65rem; color:var(--text-dim); flex-wrap:wrap;">
+                    <span><i class="cell" style="background:var(--lvl-1); display:inline-block; vertical-align:middle;"></i> ناموفق</span>
+                    <span><i class="cell" style="background:var(--lvl-2); display:inline-block; vertical-align:middle;"></i> موفق</span>
+                    <span><i class="cell" style="background:var(--lvl-5); display:inline-block; vertical-align:middle;"></i> الماس</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🏆 تداوم الماسی (۷ روز اخیر)</h2>
+                <div style="height:10px; background:rgba(0,0,0,0.3); border-radius:10px; overflow:hidden; margin-bottom:10px;">
+                    <div id="diamond-fill" style="height:100%; background:linear-gradient(90deg, var(--primary), var(--diamond)); width:0%; transition:1s;"></div>
+                </div>
+                <p id="diamond-count-text" style="font-size:0.8rem; text-align:center; color:var(--diamond); font-weight:bold;"></p>
+            </div>
+        </aside>
+    </div>
+
+    <div class="card">
+        <h2>📜 تاریخچه جامع</h2>
+        <div style="display:grid; grid-template-columns: 1fr 200px; gap:15px; margin-bottom:20px;">
+            <input type="text" id="hist-search" placeholder="🔎 جستجوی تاریخ..." oninput="app.renderHistory()" style="font-size:0.9rem; text-align:right;">
+            <select id="hist-filter" onchange="app.renderHistory()" style="background:#0f172a; color:white; border:1px solid var(--border); border-radius:12px;">
+                <option value="all">همه رکوردها</option>
+                <option value="5">فقط الماسی</option>
+            </select>
+        </div>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead><tr><th>تاریخ</th><th>بارفیکس</th><th>قدم‌ها</th><th>ورزش</th><th>وضعیت</th></tr></thead>
+                <tbody id="history-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+const app = (() => {
+    const CONFIG = { dbName: 'AminFit_Elite_V3', dbVersion: 1, startDate: new Date(2026, 4, 22), targets: { steps: 4000, work: 30 } };
+    let db, state = { days: {}, chart: null, radarChart: null, timerInterval: null };
+
+    const initDB = () => new Promise(resolve => {
+        const req = indexedDB.open(CONFIG.dbName, CONFIG.dbVersion);
+        req.onupgradeneeded = e => e.target.result.createObjectStore('history');
+        req.onsuccess = e => {
+            db = e.target.result;
+            const store = db.transaction('history', 'readonly').objectStore('history');
+            store.openCursor().onsuccess = ev => {
+                const cursor = ev.target.result;
+                if(cursor) { state.days[cursor.key] = cursor.value; cursor.continue(); }
+                else resolve();
+            };
+        };
+    });
+
+    const getDateKey = (d = new Date()) => d.toLocaleDateString('sv-SE');
+    const getPullupTarget = () => Math.min(10 + (Math.floor(Math.max(0, Math.floor((new Date() - CONFIG.startDate) / 86400000))/7) * 3), 120);
+
+    const isActuallyLocked = (d) => {
+        if (!d || !d.locked) return false;
+        if (!d.lockTime) return true;
+        return (Date.now() - d.lockTime) > 86400000;
+    };
+
+    const uiUpdate = () => {
+        const f = parseFloat(document.getElementById('in-full').value) || 0;
+        const h = parseFloat(document.getElementById('in-half').value) || 0;
+        const s = parseFloat(document.getElementById('in-steps').value) || 0;
+        const w = parseFloat(document.getElementById('in-work').value) || 0;
+        const target = getPullupTarget();
+        const score = f + (h/3);
+        const remain = Math.max(0, target - score);
+        
+        document.getElementById('m-pull').innerText = remain.toFixed(1);
+        document.getElementById('m-step').innerText = Math.max(0, CONFIG.targets.steps - s);
+        document.getElementById('m-work').innerText = Math.max(0, CONFIG.targets.work - w);
+        
+        document.getElementById('pullup-dynamic-label').innerHTML = 
+            `💪 تمرین بارفیکس | هدف: ${target} کامل (یا ${target*3} ناقص) <br>` + 
+            `<small style="color:var(--gold)">مانده برای پیروزی: ${remain.toFixed(1)} کامل یا ${Math.ceil(remain*3)} ناقص</small>`;
+    };
+
+    const savePartial = (type) => {
+        const key = getDateKey();
+        if(isActuallyLocked(state.days[key])) { alert("مهلت ۲۴ ساعته ویرایش این روز به پایان رسیده است."); return; }
+        const current = state.days[key] || { full:0, half:0, steps:0, work:0, level:1, locked:false };
+        if(type==='pullups') { current.full = parseFloat(document.getElementById('in-full').value)||0; current.half = parseFloat(document.getElementById('in-half').value)||0; }
+        else if(type==='steps') current.steps = parseFloat(document.getElementById('in-steps').value)||0;
+        else if(type==='workout') current.work = parseFloat(document.getElementById('in-work').value)||0;
+        
+        current.level = calculateLevel(current);
+        state.days[key] = current;
+        db.transaction('history','readwrite').objectStore('history').put(current, key);
+        
+        const btn = event.target; btn.innerText = "✅ ثبت شد";
+        setTimeout(() => { btn.innerText = "💾 ذخیره مجدد"; renderAll(); }, 800);
+    };
+
+    const calculateLevel = (d) => {
+        const score = (d.full || 0) + ((d.half || 0)/3);
+        const target = getPullupTarget();
+        if(score >= target && d.steps >= CONFIG.targets.steps && d.work >= CONFIG.targets.work) {
+            if(score >= target * 2.5 && d.steps >= 16000) return 5;
+            if(score >= target * 1.5 && d.steps >= 8000) return 3;
+            return 2;
+        }
+        return 1;
+    };
+
+    const finalize = () => {
+        const key = getDateKey();
+        if(!confirm("آیا امروز را نهایی می‌کنید؟ (تا ۲۴ ساعت آینده همچنان امکان ویرایش دارید)")) return;
+        const d = state.days[key] || { full:0, half:0, steps:0, work:0 };
+        d.locked = true; 
+        d.lockTime = Date.now();
+        d.level = calculateLevel(d);
+        db.transaction('history','readwrite').objectStore('history').put(d, key);
+        state.days[key] = d;
+        if(d.level >= 2) {
+            document.getElementById('reward-text').innerText = d.level === 5 ? "سطح الماس! حماسه آفریدی 💎" : "هدف امروز فتح شد! 🔥";
+            document.getElementById('reward-overlay').style.display = 'flex';
+            document.getElementById('reward-lottie').play();
+        }
+        renderAll();
+    };
+
+    const renderRadar = () => {
+        const ctx = document.getElementById('radarChart').getContext('2d');
+        const today = state.days[getDateKey()] || {full:0, half:0, steps:0, work:0};
+        
+        // محاسبه شاخص‌ها (نرمال شده بین ۰ تا ۱۰۰)
+        const pullScore = Math.min(100, (((today.full || 0) + (today.half || 0)/3) / getPullupTarget()) * 100);
+        const stepScore = Math.min(100, ((today.steps || 0) / CONFIG.targets.steps) * 100);
+        const workScore = Math.min(100, ((today.work || 0) / CONFIG.targets.work) * 100);
+        
+        let activeDays = 0, diamondDays = 0;
+        for(let i=0; i<7; i++){
+            const d = new Date(); d.setDate(d.getDate()-i);
+            const data = state.days[getDateKey(d)];
+            if(data?.level >= 2) activeDays++;
+            if(data?.level === 5) diamondDays++;
+        }
+        const consistencyScore = (activeDays / 7) * 100;
+        const diamondScore = (diamondDays / 7) * 100;
+
+        if(state.radarChart) state.radarChart.destroy();
+        state.radarChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['قدرت', 'استقامت', 'زمان', 'ثبات', 'الماس'],
+                datasets: [{
+                    label: 'وضعیت تعادل',
+                    data: [pullScore, stepScore, workScore, consistencyScore, diamondScore],
+                    backgroundColor: 'rgba(0, 242, 254, 0.2)',
+                    borderColor: '#00f2fe',
+                    pointBackgroundColor: '#8b5cf6'
+                }]
+            },
+            options: {
+                scales: {
+                    r: {
+                        min: 0, max: 100, beginAtZero: true,
+                        grid: { color: 'rgba(255,255,255,0.1)' },
+                        angleLines: { color: 'rgba(255,255,255,0.1)' },
+                        pointLabels: { color: '#94a3b8', font: { family: 'Vazirmatn', size: 10 } },
+                        ticks: { display: false }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    };
+
+    const renderChart = () => {
+        const canvas = document.getElementById('progressChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const last30 = [...Array(30)].map((_,i) => {
+            const d = new Date(); d.setDate(d.getDate()-(29-i));
+            return getDateKey(d);
+        });
+
+        const pullupData = last30.map(k => (state.days[k]?.full || 0) + (state.days[k]?.half || 0) / 3);
+        const stepData = last30.map(k => state.days[k]?.steps || 0);
+        const workData = last30.map(k => state.days[k]?.work || 0);
+
+        if(state.chart) state.chart.destroy();
+        
+        state.chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: last30.map(k => k.split('-')[2]),
+                datasets: [
+                    { label: 'بارفیکس', data: pullupData, borderColor: '#00f2fe', tension: 0.4, borderWeight: 3, pointRadius: 3, yAxisID: 'y' },
+                    { label: 'قدم‌ها', data: stepData, borderColor: '#10b981', tension: 0.4, borderWeight: 2, pointRadius: 0, yAxisID: 'y1' },
+                    { label: 'ورزش (دقیقه)', data: workData, borderColor: '#f59e0b', tension: 0.4, borderWeight: 2, borderDash: [5, 5], yAxisID: 'y' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { type: 'linear', display: true, position: 'left', grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' }, title: { display: true, text: 'بارفیکس / ورزش', color: '#94a3b8' } },
+                    y1: { type: 'linear', display: true, position: 'right', grid: { display: false }, ticks: { color: '#10b981' }, title: { display: true, text: 'قدم‌ها', color: '#10b981' } }
+                },
+                plugins: {
+                    legend: { labels: { font: { family: 'Vazirmatn', size: 11 }, color: '#fff' } }
+                }
+            }
+        });
+    };
+
+    const renderHistory = () => {
+        const body = document.getElementById('history-body');
+        const search = document.getElementById('hist-search').value;
+        const filter = document.getElementById('hist-filter').value;
+        body.innerHTML = '';
+        Object.keys(state.days).sort().reverse().forEach(k => {
+            const d = state.days[k];
+            if(search && !k.includes(search)) return;
+            if(filter !== 'all' && (filter == '5' ? d.level !== 5 : d.level < 2)) return;
+            body.innerHTML += `<tr><td>${new Date(k).toLocaleDateString('fa-IR')}</td><td>${d.full}ک / ${d.half}ن</td><td>${d.steps.toLocaleString()}</td><td>${d.work}m</td><td><span style="background:var(--lvl-${d.level}); padding:2px 8px; border-radius:5px; font-size:0.7rem;">${['','ناموفق','موفق','عالی','طلایی','الماس'][d.level]}</span></td></tr>`;
+        });
+    };
+
+    const renderHeatmap = () => {
+        const grid = document.getElementById('heatmap'); grid.innerHTML = '';
+        for(let i=0; i<371; i++) {
+            const d = new Date(CONFIG.startDate); d.setDate(d.getDate() + i);
+            const k = getDateKey(d);
+            const div = document.createElement('div');
+            div.className = 'cell';
+            if(state.days[k]) div.style.background = `var(--lvl-${state.days[k].level})`;
+            div.onclick = () => {
+                const data = state.days[k];
+                document.getElementById('modal-date').innerText = d.toLocaleDateString('fa-IR', {weekday:'long', day:'numeric', month:'long'});
+                document.getElementById('modal-body').innerHTML = data ? `💪 بارفیکس: ${data.full}ک / ${data.half}ن<br>👟 قدم‌ها: ${data.steps}<br>⏱️ ورزش: ${data.work} دقیقه` : "داده‌ای ثبت نشده";
+                document.getElementById('day-modal').style.display = 'flex';
+            };
+            grid.appendChild(div);
+        }
+    };
+
+    const renderRoadmap = () => {
+        const cur = getPullupTarget();
+        const weeks = Math.ceil((120 - cur) / 3);
+        const targetDate = new Date(); targetDate.setDate(targetDate.getDate() + (weeks*7));
+        document.getElementById('roadmap-content').innerHTML = `
+            <div class="roadmap-item"><span>هدف فعلی:</span><b>${cur} بارفیکس</b></div>
+            <div class="roadmap-item"><span>فتح ۱۲۰ تایی:</span><b>${targetDate.toLocaleDateString('fa-IR')}</b></div>
+            <div class="roadmap-item"><span>مانده تا قله:</span><b>${120 - cur} عدد</b></div>
+        `;
+    };
+
+    const renderAll = () => {
+        const today = state.days[getDateKey()] || {};
+        document.getElementById('in-full').value = today.full || '';
+        document.getElementById('in-half').value = today.half || '';
+        document.getElementById('in-steps').value = today.steps || '';
+        document.getElementById('in-work').value = today.work || '';
+        
+        if(isActuallyLocked(today)) { 
+            document.getElementById('btn-lock').disabled = true; 
+            document.getElementById('btn-lock').innerText = "🔒 پرونده مختومه شد"; 
+        } else if(today.locked) {
+            document.getElementById('btn-lock').innerText = "🔓 باز بودن جهت ویرایش (ثبت شده)";
+            document.getElementById('btn-lock').style.background = "linear-gradient(135deg, #059669, #10b981)";
+        }
+        
+        document.getElementById('display-date').innerText = new Date().toLocaleDateString('fa-IR', {weekday:'long', day:'numeric', month:'long'});
+        
+        let diamonds = 0; for(let i=0; i<7; i++) { const d = new Date(); d.setDate(d.getDate()-i); if(state.days[getDateKey(d)]?.level === 5) diamonds++; }
+        document.getElementById('diamond-fill').style.width = (diamonds/7)*100 + '%';
+        document.getElementById('diamond-count-text').innerText = `${diamonds} روز الماس در ۷ روز اخیر`;
+        
+        uiUpdate();
+        renderHeatmap();
+        renderRoadmap();
+        renderHistory();
+        renderChart(); 
+        renderRadar(); // فراخوانی نمودار رادار جدید
+        
+        const pts = Object.values(state.days).reduce((a,c)=>a+(c.full||0),0);
+        document.getElementById('display-rank').innerText = pts > 1000 ? "استاد" : "جنگجو";
+    };
+
+    return {
+        init: () => initDB().then(renderAll),
+        uiUpdate, finalize, savePartial,
+        toggleTimer: () => {
+            const btn = document.getElementById('timer-toggle');
+            if(state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; btn.innerText = "▶️"; }
+            else { btn.innerText = "⏸️"; let s = 1800; state.timerInterval = setInterval(() => { s--; const m = Math.floor(s/60), sec = s%60; document.getElementById('timer-display').innerText = `${m}:${sec<10?'0'+sec:sec}`; if(s<=0) { clearInterval(state.timerInterval); alert("تمرین تمام شد!"); } }, 1000); }
+        },
+        exportData: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state.days)], {type:'application/json'})); a.download = `amin-fit.json`; a.click(); },
+        importData: (e) => { const reader = new FileReader(); reader.onload = ev => { const data = JSON.parse(ev.target.result); const tx = db.transaction('history','readwrite'); for(let k in data) tx.objectStore('history').put(data[k], k); tx.oncomplete = () => location.reload(); }; reader.readAsText(e.target.files[0]); },
+        renderHistory
+    };
+})();
+
+document.addEventListener('DOMContentLoaded', app.init);
+</script>
+</body>
+</html>
